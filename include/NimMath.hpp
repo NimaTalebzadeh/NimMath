@@ -23,6 +23,7 @@
 
 #include <windows.h>
 
+#include <memory>
 #include <optional>
 #include <cstddef>
 #include <string>
@@ -35,43 +36,62 @@ namespace nim
 
 class Engine
 {
+    /* Owning module handle. Moving transfers the handle and nulls the source, so
+     * FreeLibrary runs exactly once and a moved-from engine is safely empty. The
+     * resolved function pointers beside it are plain members and move by copy,
+     * which is what the defaulted Engine move does. */
+    struct ModuleHandle
+    {
+        HMODULE value = nullptr;
+
+        ModuleHandle() noexcept = default;
+        explicit ModuleHandle(HMODULE m) noexcept : value(m) {}
+
+        ModuleHandle(const ModuleHandle&) = delete;
+        ModuleHandle& operator=(const ModuleHandle&) = delete;
+
+        ModuleHandle(ModuleHandle&& other) noexcept : value(other.value)
+        {
+            other.value = nullptr;
+        }
+
+        ModuleHandle& operator=(ModuleHandle&& other) noexcept
+        {
+            if (this != &other)
+            {
+                reset();
+                value = other.value;
+                other.value = nullptr;
+            }
+            return *this;
+        }
+
+        ~ModuleHandle() { reset(); }
+
+        void reset() noexcept
+        {
+            if (value)
+            {
+                FreeLibrary(value);
+                value = nullptr;
+            }
+        }
+
+        HMODULE get() const noexcept { return value; }
+    };
+
 public:
     explicit Engine(const char* dllName = "NimMath.dll") noexcept
+        : module_(LoadLibraryA(dllName))
     {
-        module_ = LoadLibraryA(dllName);
     }
 
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
+    Engine(Engine&&) noexcept = default;
+    Engine& operator=(Engine&&) noexcept = default;
 
-    Engine(Engine&& other) noexcept : module_(other.module_)
-    {
-        other.module_ = nullptr;
-    }
-
-    Engine& operator=(Engine&& other) noexcept
-    {
-        if (this != &other)
-        {
-            if (module_)
-            {
-                FreeLibrary(module_);
-            }
-            module_ = other.module_;
-            other.module_ = nullptr;
-        }
-        return *this;
-    }
-
-    ~Engine()
-    {
-        if (module_)
-        {
-            FreeLibrary(module_);
-        }
-    }
-
-    bool loaded() const noexcept { return module_ != nullptr; }
+    bool loaded() const noexcept { return module_.get() != nullptr; }
 
     /* Factory: the only way to obtain an Engine. Returns nullopt when the DLL is
      * missing or any required export cannot be resolved. */
@@ -133,11 +153,11 @@ public:
 
     /* Every math entry point is a plain call plus a success check. */
 #define NIM_SCALAR1(method, symbol)                                    \
-    std::optional<double> method(double x) noexcept                    \
+    std::optional<double> method(double x) const noexcept                    \
     { return scalar1_(symbol##_, x); }
 
 #define NIM_SCALAR2(method, symbol)                                    \
-    std::optional<double> method(double a, double b) noexcept          \
+    std::optional<double> method(double a, double b) const noexcept          \
     { return scalar2_(symbol##_, a, b); }
 
     NIM_SCALAR2(add, add)          NIM_SCALAR2(subtract, subtract)
@@ -179,55 +199,60 @@ public:
 #undef NIM_SCALAR1
 #undef NIM_SCALAR2
 
-    std::optional<double> clamp(double x, double lo, double hi) noexcept
+    std::optional<double> clamp(double x, double lo, double hi) const noexcept
     {
         return wrap(clamp_(x, lo, hi));
+    }
+
+    std::optional<double> besselJ(int order, double x) const noexcept
+    {
+        return besselJ_ ? wrap(besselJ_(order, x)) : std::nullopt;
     }
 
     /* ----------------------------------------- integer-valued functions */
 
     /* Results are doubles on the wire (single sentinel) and converted here. */
-    std::optional<unsigned long long> factorial(unsigned int n) noexcept
+    std::optional<unsigned long long> factorial(unsigned int n) const noexcept
     {
         return wrapInteger(factorial_(n));
     }
 
-    std::optional<unsigned long long> doubleFactorial(unsigned int n) noexcept
+    std::optional<unsigned long long> doubleFactorial(unsigned int n) const noexcept
     {
         return wrapInteger(doubleFactorial_(n));
     }
 
-    std::optional<unsigned long long> permutations(unsigned int n, unsigned int k) noexcept
+    std::optional<unsigned long long> permutations(unsigned int n, unsigned int k) const noexcept
     {
         return wrapInteger(permutations_(n, k));
     }
 
-    std::optional<unsigned long long> combinations(unsigned int n, unsigned int k) noexcept
+    std::optional<unsigned long long> combinations(unsigned int n, unsigned int k) const noexcept
     {
         return wrapInteger(combinations_(n, k));
     }
 
-    std::optional<unsigned long long> binomial(unsigned int n, unsigned int k) noexcept
+    std::optional<unsigned long long> binomial(unsigned int n, unsigned int k) const noexcept
     {
         return wrapInteger(binomial_(n, k));
     }
 
-    std::optional<unsigned long long> gcd(unsigned long long a, unsigned long long b) noexcept
+    std::optional<unsigned long long> gcd(unsigned long long a, unsigned long long b) const noexcept
     {
         return wrapInteger(gcd_(a, b));
     }
 
-    std::optional<unsigned long long> lcm(unsigned long long a, unsigned long long b) noexcept
+    std::optional<unsigned long long> lcm(unsigned long long a, unsigned long long b) const noexcept
     {
         return wrapInteger(lcm_(a, b));
     }
 
-    std::optional<unsigned long long> fibonacci(unsigned int n) noexcept
+    std::optional<unsigned long long> fibonacci(unsigned int n) const noexcept
     {
         return wrapInteger(fibonacci_(n));
     }
 
-    std::optional<long long> intPow(long long base, unsigned int exponent) noexcept
+    std::optional<long long> intPow(long long base, unsigned int exponent) const noexcept
     {
         const auto value = wrapInteger(intPow_(base, exponent));
         return value ? std::optional<long long>(static_cast<long long>(*value))
@@ -235,7 +260,7 @@ public:
     }
 
     std::optional<unsigned long long> modPow(unsigned long long b, unsigned long long e,
-                                             unsigned long long m) noexcept
+                                             unsigned long long m) const noexcept
     {
         if (!modPow_)
         {
@@ -247,7 +272,7 @@ public:
     }
 
     std::optional<unsigned long long> modInverse(unsigned long long a,
-                                                 unsigned long long m) noexcept
+                                                 unsigned long long m) const noexcept
     {
         if (!modInverse_)
         {
@@ -258,7 +283,7 @@ public:
                         : std::optional<unsigned long long>(value);
     }
 
-    std::optional<unsigned long long> totient(unsigned long long n) noexcept
+    std::optional<unsigned long long> totient(unsigned long long n) const noexcept
     {
         if (!totient_)
         {
@@ -272,7 +297,7 @@ public:
     /* ------------------------------------------------------ predicates */
 
     /* A known answer only when the engine reported no error. */
-    std::optional<bool> isPrime(unsigned long long n) noexcept
+    std::optional<bool> isPrime(unsigned long long n) const noexcept
     {
         if (!isPrime_)
         {
@@ -282,7 +307,7 @@ public:
         return failed() ? std::nullopt : std::optional<bool>(answer != 0);
     }
 
-    std::optional<bool> isDivisible(unsigned long long a, unsigned long long b) noexcept
+    std::optional<bool> isDivisible(unsigned long long a, unsigned long long b) const noexcept
     {
         if (!isDivisible_)
         {
@@ -292,7 +317,7 @@ public:
         return failed() ? std::nullopt : std::optional<bool>(answer != 0);
     }
 
-    std::optional<unsigned long long> nextPrime(unsigned long long n) noexcept
+    std::optional<unsigned long long> nextPrime(unsigned long long n) const noexcept
     {
         if (!nextPrime_)
         {
@@ -303,7 +328,7 @@ public:
                         : std::optional<unsigned long long>(value);
     }
 
-    std::optional<unsigned long long> previousPrime(unsigned long long n) noexcept
+    std::optional<unsigned long long> previousPrime(unsigned long long n) const noexcept
     {
         if (!previousPrime_)
         {
@@ -314,7 +339,7 @@ public:
                         : std::optional<unsigned long long>(value);
     }
 
-    std::optional<std::vector<unsigned long long>> primeFactors(unsigned long long n) noexcept
+    std::optional<std::vector<unsigned long long>> primeFactors(unsigned long long n) const noexcept
     {
         if (!primeFactors_)
         {
@@ -339,17 +364,17 @@ public:
 
     /* ------------------------------------------------------ statistics */
 
-    std::optional<double> sum(const std::vector<double>& v) noexcept { return wrapStat(sum_, v); }
-    std::optional<double> product(const std::vector<double>& v) noexcept { return wrapStat(product_, v); }
-    std::optional<double> mean(const std::vector<double>& v) noexcept { return wrapStat(mean_, v); }
-    std::optional<double> median(const std::vector<double>& v) noexcept { return wrapStat(median_, v); }
-    std::optional<double> mode(const std::vector<double>& v) noexcept { return wrapStat(mode_, v); }
-    std::optional<double> variance(const std::vector<double>& v) noexcept { return wrapStat(variance_, v); }
-    std::optional<double> stdDev(const std::vector<double>& v) noexcept { return wrapStat(stdDev_, v); }
-    std::optional<double> populationVariance(const std::vector<double>& v) noexcept { return wrapStat(populationVariance_, v); }
-    std::optional<double> sampleVariance(const std::vector<double>& v) noexcept { return wrapStat(sampleVariance_, v); }
-    std::optional<double> min(const std::vector<double>& v) noexcept { return wrapStat(arrayMin_, v); }
-    std::optional<double> max(const std::vector<double>& v) noexcept { return wrapStat(arrayMax_, v); }
+    std::optional<double> sum(const std::vector<double>& v) const noexcept { return wrapStat(sum_, v); }
+    std::optional<double> product(const std::vector<double>& v) const noexcept { return wrapStat(product_, v); }
+    std::optional<double> mean(const std::vector<double>& v) const noexcept { return wrapStat(mean_, v); }
+    std::optional<double> median(const std::vector<double>& v) const noexcept { return wrapStat(median_, v); }
+    std::optional<double> mode(const std::vector<double>& v) const noexcept { return wrapStat(mode_, v); }
+    std::optional<double> variance(const std::vector<double>& v) const noexcept { return wrapStat(variance_, v); }
+    std::optional<double> stdDev(const std::vector<double>& v) const noexcept { return wrapStat(stdDev_, v); }
+    std::optional<double> populationVariance(const std::vector<double>& v) const noexcept { return wrapStat(populationVariance_, v); }
+    std::optional<double> sampleVariance(const std::vector<double>& v) const noexcept { return wrapStat(sampleVariance_, v); }
+    std::optional<double> min(const std::vector<double>& v) const noexcept { return wrapStat(arrayMin_, v); }
+    std::optional<double> max(const std::vector<double>& v) const noexcept { return wrapStat(arrayMax_, v); }
 
     /* ------------------------------------------------ dms conversion */
 
@@ -395,9 +420,19 @@ private:
         return getLastErrorCode_ && getLastErrorCode_() != NIM_OK;
     }
 
+    /* Overflow and underflow carry a meaningful finite/infinite value (+inf or
+     * a rounded zero); they are reported through lastError() but do not discard
+     * the result. Every other code is a hard failure with no usable value. */
+    static bool isResultless(NimErrorCode code) noexcept
+    {
+        return code != NIM_OK && code != NIM_ERR_OVERFLOW &&
+               code != NIM_ERR_UNDERFLOW;
+    }
+
     std::optional<double> wrap(double value) const noexcept
     {
-        return failed() ? std::nullopt : std::optional<double>(value);
+        return isResultless(lastError()) ? std::nullopt
+                                         : std::optional<double>(value);
     }
 
     std::optional<unsigned long long> wrapInteger(double value) const noexcept
@@ -430,7 +465,7 @@ private:
         return wrap(fn(v.data(), static_cast<unsigned int>(v.size())));
     }
 
-    HMODULE module_ = nullptr;
+    ModuleHandle module_;
 
     /* error */
     NimErrorCode(NIM_CALL* getLastErrorCode_)() = nullptr;
@@ -473,6 +508,7 @@ private:
 #undef NIM_PTR2
 
     double(NIM_CALL* clamp_)(double, double, double) = nullptr;
+    double(NIM_CALL* besselJ_)(int, double) = nullptr;
 
     /* integer-valued */
     double(NIM_CALL* factorial_)(unsigned int) = nullptr;
@@ -516,7 +552,7 @@ private:
     double(NIM_CALL* dmsToDegrees_)(double, int, double) = nullptr;
 
     /* one-shot binding helper */
-    bool requireModule() const noexcept { return module_ != nullptr; }
+    bool requireModule() const noexcept { return module_.get() != nullptr; }
 };
 
 /* Binding table. Every entry is a REQUIRED export: a missing symbol makes the
@@ -530,7 +566,7 @@ inline bool Engine::bindAll()
 
 #define BIND(field, symbol) \
     field = reinterpret_cast<decltype(field)>(                        \
-        GetProcAddress(module_, symbol));                             \
+        GetProcAddress(module_.get(), symbol));                             \
     if (!(field)) return false
 
     BIND(getLastErrorCode_, "NimMath_GetLastErrorCode");
@@ -605,6 +641,7 @@ inline bool Engine::bindAll()
     BIND(gamma_, "Gamma");           BIND(logGamma_, "LogGamma");
     BIND(erf_, "Erf");               BIND(erfc_, "Erfc");
     BIND(erfInv_, "ErfInv");         BIND(hypot_, "Hypot");
+    BIND(besselJ_, "BesselJ");
 
 #undef BIND
 

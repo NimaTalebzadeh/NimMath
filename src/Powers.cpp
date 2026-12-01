@@ -16,7 +16,10 @@ double Power(double base, double exponent)
     const double result = std::pow(base, exponent);
     if (errno == ERANGE)
     {
-        Throw(result == 0.0 ? NIM_ERR_UNDERFLOW : NIM_ERR_OVERFLOW);
+        /* Overflow yields the mathematically correct +inf, not NaN: report the
+         * condition without discarding the value. Underflow legitimately rounds
+         * to zero and is reported the same way. */
+        SetError(result == 0.0 ? NIM_ERR_UNDERFLOW : NIM_ERR_OVERFLOW);
     }
     return result;
 }

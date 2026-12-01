@@ -156,7 +156,8 @@ inline double checkedExp(double x)
     const double r = std::exp(x);
     if (errno == ERANGE)
     {
-        Throw(r == 0.0 ? NIM_ERR_UNDERFLOW : NIM_ERR_OVERFLOW);
+        /* Overflow keeps its +inf result; see Power. */
+        SetError(r == 0.0 ? NIM_ERR_UNDERFLOW : NIM_ERR_OVERFLOW);
     }
     return r;
 }
@@ -291,7 +292,7 @@ double LogGamma(double x);
 double Erf(double x);
 double Erfc(double x);
 double ErfInv(double p);
-long double BesselJ(int order, double x);
+double BesselJ(int order, double x);
 double Hypot(double a, double b);
 
 /* constants and module state */

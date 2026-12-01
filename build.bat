@@ -9,25 +9,39 @@ set "PROJECT=%~dp0"
 set "OUT=%PROJECT%build"
 set "OBJ=%OUT%\obj"
 
-rem cl.exe may already be on PATH (Developer Command Prompt). If not, locate
-rem the Visual Studio installation and initialise its x64 environment.
+rem cl.exe may already be on PATH (Developer Command Prompt). If not, initialise
+rem the x64 MSVC environment for the newest Visual Studio installation found.
 where cl.exe >nul 2>&1
 if errorlevel 1 (
-    set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
-    if not exist "!VSWHERE!" set "VSWHERE=%ProgramFiles%\Microsoft Visual Studio\Installer\vswhere.exe"
-    if not exist "!VSWHERE!" (
-        echo [ERROR] cl.exe not on PATH and vswhere.exe not found.
-        echo         Run this from an x64 Native Tools Command Prompt for Visual Studio.
-        exit /b 1
+    rem Already inside a VS environment: just use its vcvars.
+    if defined VCINSTALLDIR (
+        call "%VCINSTALLDIR%Auxiliary\Build\vcvars64.bat" >nul
+    ) else (
+        set "VCVARS="
+        for %%Y in (18 17 2022) do (
+            if not defined VCVARS (
+                for %%E in (Enterprise Professional Community BuildTools) do (
+                    if not defined VCVARS (
+                        if exist "%ProgramFiles%\Microsoft Visual Studio\%%Y\%%E\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=%ProgramFiles%\Microsoft Visual Studio\%%Y\%%E\VC\Auxiliary\Build\vcvars64.bat"
+                        if not defined VCVARS if exist "%ProgramFiles(x86)%\Microsoft Visual Studio\%%Y\%%E\VC\Auxiliary\Build\vcvars64.bat" set "VCVARS=%ProgramFiles(x86)%\Microsoft Visual Studio\%%Y\%%E\VC\Auxiliary\Build\vcvars64.bat"
+                    )
+                )
+            )
+        )
+        if not defined VCVARS (
+            echo [ERROR] No Visual Studio C++ toolset found.
+            echo         Run this from an x64 Native Tools Command Prompt for Visual Studio.
+            exit /b 1
+        )
+        call "!VCVARS!" >nul
     )
-    for /f "usebackq tokens=*" %%i in (`"!VSWHERE!" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSPATH=%%i"
-    if not defined VSPATH (
-        echo [ERROR] No Visual Studio C++ toolset found.
-        exit /b 1
-    )
-    call "!VSPATH!\VC\Auxiliary\Build\vcvars64.bat" >nul
     if errorlevel 1 (
         echo [ERROR] Failed to initialise the MSVC environment.
+        exit /b 1
+    )
+    where cl.exe >nul 2>&1
+    if errorlevel 1 (
+        echo [ERROR] cl.exe still not available after initialising the toolset.
         exit /b 1
     )
 )
@@ -65,10 +79,16 @@ cl /nologo /std:c++20 /EHsc /W4 /O2 /permissive- /MT /DNOMINMAX /I"%PROJECT%incl
     "%PROJECT%TestApp\main.cpp"
 if errorlevel 1 goto :fail
 
-echo [3/3] Compiling the test suite ...
+echo [3/4] Compiling the test suite ...
 cl /nologo /std:c++20 /EHsc /W4 /O2 /permissive- /MT /DNOMINMAX /I"%PROJECT%include" ^
     /Fo"%OBJ%\\" /Fe"%OUT%\NimMathTests.exe" ^
     "%PROJECT%Tests\tests.cpp"
+if errorlevel 1 goto :fail
+
+echo [4/4] Compiling the C++ client example ...
+cl /nologo /std:c++20 /EHsc /W4 /O2 /permissive- /MT /DNOMINMAX /I"%PROJECT%include" ^
+    /Fo"%OBJ%\\" /Fe"%OUT%\CppClient.exe" ^
+    "%PROJECT%Examples\CppClient.cpp"
 if errorlevel 1 goto :fail
 
 echo.
@@ -76,9 +96,11 @@ echo Build succeeded.
 echo   %OUT%\NimMath.dll
 echo   %OUT%\Calculator.exe
 echo   %OUT%\NimMathTests.exe
+echo   %OUT%\CppClient.exe
 echo.
-echo Run:  "%OUT%\Calculator.exe"
-echo Test: "%OUT%\NimMathTests.exe"
+echo Run:   "%OUT%\Calculator.exe"
+echo Test:  "%OUT%\NimMathTests.exe"
+echo Client: "%OUT%\CppClient.exe"
 exit /b 0
 
 :fail

@@ -186,7 +186,7 @@ NIM_API double NIM_CALL Erfc(double x);
 /* Inverse of the error function on (-1, 1). */
 NIM_API double NIM_CALL ErfInv(double p);
 /* Bessel function of the first kind, integer order. */
-NIM_API long double NIM_CALL BesselJ(int order, double x);
+NIM_API double NIM_CALL BesselJ(int order, double x);
 NIM_API double NIM_CALL Hypot(double a, double b);
 
 /* --------------------------------------------------------- conversion */

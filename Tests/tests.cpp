@@ -128,6 +128,12 @@ int main()
     CHECK(close(sqrt(144.0), 12.0));
     CHECK(close(cbrt(-27.0), -3.0));
     CHECK(close(nth(-32.0, 5.0), -2.0));
+    /* Overflow returns +inf with the overflow code, not NaN (a real app must be
+     * able to tell "too large" from "invalid"). */
+    clr();
+    const double huge = pow(1e300, 2.0);
+    CHECK(std::isinf(huge) && huge > 0.0);
+    CHECK(lastError() == NIM_ERR_OVERFLOW);
     clr();
     CHECK(std::isnan(sqrt(-1.0)));
     CHECK(lastError() == NIM_ERR_DOMAIN);
@@ -184,6 +190,29 @@ int main()
     clr();
     CHECK(std::isnan(mean(nullptr, 0u)));
     CHECK(lastError() == NIM_ERR_EMPTY_INPUT);
+
+    /* special functions: the two that were once broken */
+    const auto erf   = g_dll.get<UnFn>("Erf");
+    const auto erfinv = g_dll.get<UnFn>("ErfInv");
+    const auto gamma = g_dll.get<UnFn>("Gamma");
+    const auto bessel = g_dll.get<double(NIM_CALL*)(int, double)>("BesselJ");
+
+    CHECK(close(erfinv(0.0), 0.0));
+    /* Round trip must reproduce the input, not merely land near a root. */
+    CHECK(close(erf(erfinv(0.999999)), 0.999999, 1e-10));
+    CHECK(close(erf(erfinv(0.5)), 0.5, 1e-12));
+    CHECK(close(erf(erfinv(-0.75)), -0.75, 1e-12));
+    CHECK(close(gamma(0.5), 1.7724538509055159, 1e-14));
+    CHECK(close(gamma(5.0), 24.0, 1e-13));
+    CHECK(close(gamma(-0.5), -3.5449077018110318, 1e-13));
+    CHECK(close(bessel(0, 1.0), 0.765197686557967, 1e-12));
+    CHECK(close(bessel(0, 10.0), -0.245935764451348, 1e-11));
+    CHECK(close(bessel(1, 1.0), 0.440050585744933, 1e-12));
+    CHECK(close(bessel(5, 2.0), 0.00703962975587, 1e-12));
+    CHECK(close(bessel(0, 50.0), 0.0558123276692, 1e-10)); /* Miller path */
+    clr();
+    CHECK(std::isnan(erfinv(1.0)));
+    CHECK(lastError() == NIM_ERR_DOMAIN);
 
     /* constants */
     CHECK(close(cst(NIM_CONST_PI), 3.14159265358979323846));

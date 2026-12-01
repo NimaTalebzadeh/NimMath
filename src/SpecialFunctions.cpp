@@ -42,21 +42,9 @@ double lanczosGamma(double x)
            std::exp(-t) * series;
 }
 
-/* Abramowitz & Stegun 7.1.26; |error| < 1.5e-7. Good enough for a calculator
- * display and far simpler than a rational minimax fit. */
-double erfApprox(double x)
-{
-    const double sign = std::copysign(1.0, x);
-    const double ax = std::fabs(x);
-    const double t = 1.0 / (1.0 + 0.3275911 * ax);
-    const double poly = t * (0.254829592 +
-                             t * (-0.284496736 +
-                                  t * (1.421413741 +
-                                       t * (-1.453152027 + t * 1.061405429))));
-    return sign * (1.0 - poly * std::exp(-ax * ax));
-}
-
-/* Newton refinement of erf's inverse from a rational initial guess. */
+/* Inverse error function: Winitzki's approximation as a seed, then Newton
+ * refinement against the platform std::erf (accurate to < 1 ulp). Refining an
+ * approximate erf, as an earlier version did, converges to the wrong root. */
 double erfInvApprox(double p)
 {
     if (p == 0.0)
@@ -68,26 +56,100 @@ double erfInvApprox(double p)
     const double ap = std::fabs(p);
     Require(ap < 1.0, NIM_ERR_DOMAIN);
 
-    /* Initial guess (Winitzki-style logistic bound). */
-    const double ln1m = std::log(1.0 - ap);
-    const double ln1p = std::log(1.0 + ap);
-    const double t = 2.0 / (kPi * ln1m + std::sqrt(ln1m * ln1m - 4.0 * ln1p));
-    const double guess = std::sqrt(-t) * 1.0;
+    /* Winitzki (2003), accurate to ~1e-3, monotone on (-1, 1). */
+    constexpr double kA = 0.147;
+    const double ln1m2 = std::log(1.0 - ap * ap);
+    const double term = 2.0 / (kPi * kA) + 0.5 * ln1m2;
+    const double seed = std::sqrt(std::sqrt(term * term - ln1m2 / kA) - term);
 
-    /* Two Newton steps on erf(x) - ap. */
-    double x = std::fabs(guess);
+    double x = seed;
     constexpr double kTwoOverSqrtPi = 1.1283791670955125738961589031215;
-    for (int step = 0; step < 6; ++step)
+    for (int step = 0; step < 20; ++step)
     {
-        const double residual = erfApprox(x) - ap;
+        const double residual = std::erf(x) - ap;
         const double slope = kTwoOverSqrtPi * std::exp(-x * x);
         if (slope == 0.0)
         {
             break;
         }
-        x -= residual / slope;
+        const double delta = residual / slope;
+        x -= delta;
+        if (std::fabs(delta) <= 1e-17 * (std::fabs(x) + 1.0))
+        {
+            break;
+        }
     }
     return sign * x;
+}
+
+/* Bessel J_n. Power series for moderate arguments (accurate, no cancellation),
+ * Miller's downward recurrence for large ones where the series loses precision. */
+double besselJ(int order, double x)
+{
+    const int n = std::abs(order);
+    const double ax = std::fabs(x);
+    if (ax == 0.0)
+    {
+        return (n == 0) ? 1.0 : 0.0;
+    }
+
+    const double sign = (x < 0.0 && (n & 1)) ? -1.0 : 1.0;
+
+    if (ax < 35.0)
+    {
+        /* J_n(x) = (x/2)^n / n! * sum_k (-x^2/4)^k / (k! (n+1)...(n+k)) */
+        double term = 1.0;
+        double sum = 1.0;
+        const double q = -0.25 * x * x;
+        for (int k = 1; k < 2000; ++k)
+        {
+            term *= q / (static_cast<double>(k) * (n + k));
+            sum += term;
+            if (std::fabs(term) < 1e-18 * std::fabs(sum))
+            {
+                break;
+            }
+        }
+        double prefix = std::pow(0.5 * ax, n);
+        for (int i = 2; i <= n; ++i)
+        {
+            prefix /= i;
+        }
+        return sign * prefix * sum;
+    }
+
+    /* Miller: start far above the order so the recurrence decays downward, then
+     * normalise with the identity 1 = J_0 + 2 J_2 + 2 J_4 + ... */
+    int m = n + static_cast<int>(2.0 * ax + 20.0 * std::sqrt(ax)) + 60;
+    if (m % 2 != 0)
+    {
+        ++m;
+    }
+
+    std::vector<double> f(static_cast<std::size_t>(m) + 2, 0.0);
+    f[m + 1] = 0.0;
+    f[m] = 1e-30;
+
+    for (int k = m; k >= 1; --k)
+    {
+        f[k - 1] = (2.0 * k / ax) * f[k] - f[k + 1];
+        /* Renormalise to avoid overflow deep in the recurrence. */
+        if (std::fabs(f[k - 1]) > 1e250)
+        {
+            for (int j = k - 1; j <= m + 1; ++j)
+            {
+                f[j] *= 1e-250;
+            }
+        }
+    }
+
+    /* Normalise with 1 = J0 + 2*J2 + 2*J4 + ... (even indices; J0 once). */
+    double norm = f[0];
+    for (int j = 2; j <= m; j += 2)
+    {
+        norm += 2.0 * f[j];
+    }
+    return sign * f[n] / norm;
 }
 
 } // namespace
@@ -128,43 +190,12 @@ double ErfInv(double p)
     return erfInvApprox(p);
 }
 
-/* Bessel J of the first kind, integer order, by the stable downward recurrence
- * normalised with Miller's algorithm. Evaluated in long double. */
-long double BesselJ(int order, double x)
+/* Bessel J of the first kind, integer order, accurate to ~1e-15. Returns double:
+ * long double would be an 8-byte double under MSVC x64 anyway, and returning it
+ * across the ABI is not portable between compilers. */
+double BesselJ(int order, double x)
 {
-    const int n = std::abs(order);
-    const long double ax = std::fabs(static_cast<long double>(x));
-
-    if (ax < 1e-12L)
-    {
-        return (n == 0) ? 1.0L : 0.0L;
-    }
-
-    const int start = n + static_cast<int>(20.0L + 1.5L * std::sqrt(n + ax));
-    long double sum = 0.0L;
-    long double previous = 0.0L;
-    long double current = 1e-30L;
-
-    for (int k = start; k > 0; --k)
-    {
-        const long double next = (2.0L * k / ax) * current - previous;
-        previous = current;
-        current = next;
-        if (std::fabs(current) > 1e300L)
-        {
-            /* Renormalise to stay below overflow. */
-            current *= 1e-300L;
-            previous *= 1e-300L;
-            sum *= 1e-300L;
-        }
-        if (k % 2 == 0)
-        {
-            sum += current;
-        }
-    }
-
-    const long double result = current / sum;
-    return (order < 0 && (n % 2 == 1)) ? -result : result;
+    return besselJ(order, x);
 }
 
 /* Hypot is a scaled sqrt: no overflow in a*a and no underflow in b*b. */

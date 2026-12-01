@@ -334,11 +334,9 @@ NIM_API double NIM_CALL Erfc(double x)     { return unary<nim::Erfc>(x); }
 NIM_API double NIM_CALL ErfInv(double p)   { return unary<nim::ErfInv>(p); }
 NIM_API double NIM_CALL Hypot(double a, double b) { return binary<nim::Hypot>(a, b); }
 
-NIM_API long double NIM_CALL BesselJ(int order, double x)
+NIM_API double NIM_CALL BesselJ(int order, double x)
 {
-    return nim::AbiCall(
-        [&] { return nim::BesselJ(order, x); },
-        std::numeric_limits<long double>::quiet_NaN());
+    return nim::AbiCall([&] { return nim::BesselJ(order, x); }, kNaN);
 }
 
 } // extern "C"
