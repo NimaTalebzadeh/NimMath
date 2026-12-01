@@ -130,6 +130,22 @@ See `include/NimMath.h` for the full, commented list. Summary:
 | Statistics | `Mean`, `Median`, `Mode`, `Variance`, `StdDev`, `PopulationVariance`, `SampleVariance`, `Sum`, `Product`, `ArrayMin`, `ArrayMax` |
 | Special | `Gamma`, `LogGamma`, `Erf`, `Erfc`, `ErfInv`, `BesselJ`, `Hypot` |
 
+## Portability
+
+`Calculator.exe` and `NimMath.dll` are built with `/MT` (static C runtime), so they
+import only `KERNEL32.dll`. To run on another Windows x64 machine, copy the two files
+together into the same folder:
+
+```
+Calculator.exe
+NimMath.dll
+```
+
+Nothing else is required — no Visual C++ Redistributable, no .NET, no DLL search-path
+setup. `Calculator.exe` looks for `NimMath.dll` in its own directory by default
+(LoadLibrary's standard search order), so keeping them side by side is enough.
+Because the DLL is a native x64 binary, the host must be 64-bit Windows.
+
 ## Notes on accuracy
 
 - Floating point is `double`. `BesselJ` is evaluated in `long double`.
