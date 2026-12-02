@@ -68,8 +68,10 @@ cl %CXXFLAGS% /LD /Fo"%OBJ%\\" /Fe"%OUT%\NimMath.dll" ^
     "%PROJECT%src\NumberTheory.cpp" ^
     "%PROJECT%src\Statistics.cpp" ^
     "%PROJECT%src\SpecialFunctions.cpp" ^
+    "%PROJECT%src\SpecialExtended.cpp" ^
     "%PROJECT%src\Rounding.cpp" ^
     "%PROJECT%src\Constants.cpp" ^
+    "%PROJECT%src\Expression.cpp" ^
     "%PROJECT%src\Exports.cpp"
 if errorlevel 1 goto :fail
 
@@ -85,10 +87,20 @@ cl /nologo /std:c++20 /EHsc /W4 /O2 /permissive- /MT /DNOMINMAX /I"%PROJECT%incl
     "%PROJECT%Tests\tests.cpp"
 if errorlevel 1 goto :fail
 
-echo [4/4] Compiling the C++ client example ...
+echo [4/5] Compiling the C++ client example ...
 cl /nologo /std:c++20 /EHsc /W4 /O2 /permissive- /MT /DNOMINMAX /I"%PROJECT%include" ^
     /Fo"%OBJ%\\" /Fe"%OUT%\CppClient.exe" ^
     "%PROJECT%Examples\CppClient.cpp"
+if errorlevel 1 goto :fail
+
+echo [5/5] Compiling the GUI calculator ...
+rc /nologo /fo "%OBJ%\\app.res" "%PROJECT%Gui\res\app.rc"
+if errorlevel 1 goto :fail
+cl /nologo /std:c++20 /EHsc /W4 /O2 /permissive- /MT /utf-8 /DNOMINMAX /I"%PROJECT%include" ^
+    /Fo"%OBJ%\\" /Fe"%OUT%\NimMathGui.exe" ^
+    "%PROJECT%Gui\GuiApp.cpp" ^
+    "%OBJ%\\app.res" ^
+    /link /SUBSYSTEM:WINDOWS user32.lib gdi32.lib
 if errorlevel 1 goto :fail
 
 echo.
@@ -97,8 +109,10 @@ echo   %OUT%\NimMath.dll
 echo   %OUT%\Calculator.exe
 echo   %OUT%\NimMathTests.exe
 echo   %OUT%\CppClient.exe
+echo   %OUT%\NimMathGui.exe
 echo.
-echo Run:   "%OUT%\Calculator.exe"
+echo Run:   "%OUT%\Calculator.exe"  (console)
+echo GUI:   "%OUT%\NimMathGui.exe"
 echo Test:  "%OUT%\NimMathTests.exe"
 echo Client: "%OUT%\CppClient.exe"
 exit /b 0

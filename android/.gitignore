@@ -1,0 +1,13 @@
+# Gradle / build output
+.gradle/
+build/
+local.properties
+captures/
+*.iml
+
+# Signing secrets — never commit
+keystore.properties
+*.jks
+*.keystore
+
+app/.cxx

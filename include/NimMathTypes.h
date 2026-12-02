@@ -2,19 +2,24 @@
 
 #include <stddef.h>
 
-/* NimMath -- native C++ mathematics engine for Windows x64 (MSVC, C++20).
- * Public types. C-compatible; usable from any language that can call a
- * cdecl C ABI on x64 (where __cdecl names are undecorated). */
+/* NimMath -- native C++ mathematics engine.
+ * Public types. C-compatible; usable from any language that can call a flat C
+ * ABI. Portable across Windows (MSVC, DLL) and Android/Linux (Clang, .so): the
+ * export and calling-convention macros expand appropriately per platform. */
 
-#ifdef NIM_MATH_EXPORTS
-#define NIM_API __declspec(dllexport)
+#if defined(_WIN32)
+#  ifdef NIM_MATH_EXPORTS
+#    define NIM_API __declspec(dllexport)
+#  else
+#    define NIM_API __declspec(dllimport)
+#  endif
+#  define NIM_CALL __cdecl
 #else
-#define NIM_API __declspec(dllimport)
+   /* GCC/Clang: default visibility so the symbol appears in the .so dynamic
+    * table. The calling convention is the platform default (AAPCS on ARM). */
+#  define NIM_API __attribute__((visibility("default")))
+#  define NIM_CALL
 #endif
-
-/* Calling convention of every exported function and of every pointer
- * obtained from GetProcAddress. */
-#define NIM_CALL __cdecl
 
 /* Error codes reported by NimMath_GetLastErrorCode().
  * Every exported function clears the code on entry and sets it on failure.
@@ -31,7 +36,8 @@ typedef enum NimErrorCode
     NIM_ERR_INVALID_ANGLE_MODE = 6,
     NIM_ERR_EMPTY_INPUT        = 7,
     NIM_ERR_OUT_OF_MEMORY      = 8,
-    NIM_ERR_NO_SOLUTION        = 9
+    NIM_ERR_NO_SOLUTION        = 9,
+    NIM_ERR_NO_CONVERGENCE     = 10
 } NimErrorCode;
 
 /* Angle modes. Trigonometric functions interpret their argument in the
@@ -58,5 +64,16 @@ typedef enum NimConstant
     NIM_CONST_LOG10E           = 8,
     NIM_CONST_PHI              = 9,
     NIM_CONST_EULER_MASCHERONI = 10,
-    NIM_CONST_COUNT            = 11
+    NIM_CONST_CATALAN          = 11,
+    NIM_CONST_APERY            = 12,
+    NIM_CONST_LN_PI            = 13,
+    NIM_CONST_SQRT_HALF        = 14,
+    NIM_CONST_COUNT            = 15
 } NimConstant;
+
+/* Complex number, plain C layout so it crosses the ABI unchanged. */
+typedef struct NimComplex
+{
+    double re;
+    double im;
+} NimComplex;

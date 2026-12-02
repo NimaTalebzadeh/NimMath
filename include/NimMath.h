@@ -189,6 +189,58 @@ NIM_API double NIM_CALL ErfInv(double p);
 NIM_API double NIM_CALL BesselJ(int order, double x);
 NIM_API double NIM_CALL Hypot(double a, double b);
 
+/* ------------------------------------------ extended special functions */
+
+NIM_API double NIM_CALL Beta(double a, double b);
+NIM_API double NIM_CALL LogBeta(double a, double b);
+/* Regularised incomplete gamma P(a,x) and its complement Q(a,x). */
+NIM_API double NIM_CALL IncompleteGamma(double a, double x);
+NIM_API double NIM_CALL IncompleteGammaUpper(double a, double x);
+/* Regularised incomplete beta I_x(a,b). */
+NIM_API double NIM_CALL IncompleteBeta(double a, double b, double x);
+NIM_API double NIM_CALL LegendreP(int n, double x);
+NIM_API double NIM_CALL SphericalBesselJ(int n, double x);
+NIM_API double NIM_CALL SphericalBesselY(int n, double x);
+
+/* ---------------------------------------------------- distributions */
+
+NIM_API double NIM_CALL NormPDF(double x);
+NIM_API double NIM_CALL NormCDF(double x);
+NIM_API double NIM_CALL NormInv(double p);
+NIM_API double NIM_CALL ChiSquareCDF(double x, double dof);
+NIM_API double NIM_CALL ChiSquareInv(double p, double dof);
+NIM_API double NIM_CALL TCDF(double t, double dof);
+NIM_API double NIM_CALL TInv(double p, double dof);
+NIM_API double NIM_CALL FCDF(double x, double d1, double d2);
+NIM_API double NIM_CALL FInv(double p, double d1, double d2);
+
+/* ------------------------------------------------------- misc extras */
+
+NIM_API double NIM_CALL Sinc(double x);
+NIM_API double NIM_CALL SumOfSquares(const double* values, unsigned int count);
+NIM_API double NIM_CALL DotProduct(const double* a, const double* b,
+                                   unsigned int count);
+NIM_API double NIM_CALL MeanAbsoluteDeviation(const double* values, unsigned int count);
+
+/* ------------------------------------------------------------ complex */
+
+/* --------------------------------------------------- expression evaluator */
+
+/* Evaluates an infix expression such as "sin(cos(5))+2^3" using the current
+ * angle mode. Supports + - * / % ^ !, parentheses, constants (pi, e, phi, tau),
+ * and named functions (sin, cos, ln, sqrt, ...). Returns NaN and sets the error
+ * code on failure. */
+NIM_API double NIM_CALL NimMath_Evaluate(const char* expression);
+
+/* ------------------------------------------------------------ complex */
+
+NIM_API NimComplex NIM_CALL ComplexAdd(NimComplex a, NimComplex b);
+NIM_API NimComplex NIM_CALL ComplexSub(NimComplex a, NimComplex b);
+NIM_API NimComplex NIM_CALL ComplexMul(NimComplex a, NimComplex b);
+NIM_API NimComplex NIM_CALL ComplexDiv(NimComplex a, NimComplex b);
+NIM_API double NIM_CALL ComplexAbs(NimComplex a);
+NIM_API double NIM_CALL ComplexArg(NimComplex a);
+
 /* --------------------------------------------------------- conversion */
 
 /* Splits a value in degrees into degree, minute and second components; returns

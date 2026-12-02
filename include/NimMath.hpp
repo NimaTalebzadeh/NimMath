@@ -209,6 +209,90 @@ public:
         return besselJ_ ? wrap(besselJ_(order, x)) : std::nullopt;
     }
 
+    /* ---- extended special functions ---- */
+
+    std::optional<double> beta(double a, double b) const noexcept
+    {
+        return beta_ ? wrap(beta_(a, b)) : std::nullopt;
+    }
+    std::optional<double> logBeta(double a, double b) const noexcept
+    {
+        return logBeta_ ? wrap(logBeta_(a, b)) : std::nullopt;
+    }
+    std::optional<double> incompleteGamma(double a, double x) const noexcept
+    {
+        return incompleteGamma_ ? wrap(incompleteGamma_(a, x)) : std::nullopt;
+    }
+    std::optional<double> incompleteGammaUpper(double a, double x) const noexcept
+    {
+        return incompleteGammaUpper_ ? wrap(incompleteGammaUpper_(a, x)) : std::nullopt;
+    }
+    std::optional<double> incompleteBeta(double a, double b, double x) const noexcept
+    {
+        return incompleteBeta_ ? wrap(incompleteBeta_(a, b, x)) : std::nullopt;
+    }
+    std::optional<double> legendreP(int n, double x) const noexcept
+    {
+        return legendreP_ ? wrap(legendreP_(n, x)) : std::nullopt;
+    }
+    std::optional<double> sphericalBesselJ(int n, double x) const noexcept
+    {
+        return sphericalBesselJ_ ? wrap(sphericalBesselJ_(n, x)) : std::nullopt;
+    }
+    std::optional<double> sphericalBesselY(int n, double x) const noexcept
+    {
+        return sphericalBesselY_ ? wrap(sphericalBesselY_(n, x)) : std::nullopt;
+    }
+
+    /* ---- distributions ---- */
+
+    std::optional<double> normPdf(double x) const noexcept { return scalar1_(normPdf_, x); }
+    std::optional<double> normCdf(double x) const noexcept { return scalar1_(normCdf_, x); }
+    std::optional<double> normInv(double p) const noexcept { return scalar1_(normInv_, p); }
+    std::optional<double> chiSquareCdf(double x, double dof) const noexcept { return scalar2_(chiSquareCdf_, x, dof); }
+    std::optional<double> chiSquareInv(double p, double dof) const noexcept { return scalar2_(chiSquareInv_, p, dof); }
+    std::optional<double> tCdf(double t, double dof) const noexcept { return scalar2_(tCdf_, t, dof); }
+    std::optional<double> tInv(double p, double dof) const noexcept { return scalar2_(tInv_, p, dof); }
+    std::optional<double> fCdf(double x, double d1, double d2) const noexcept
+    {
+        return fCdf_ ? wrap(fCdf_(x, d1, d2)) : std::nullopt;
+    }
+    std::optional<double> fInv(double p, double d1, double d2) const noexcept
+    {
+        return fInv_ ? wrap(fInv_(p, d1, d2)) : std::nullopt;
+    }
+
+    /* ---- misc extras ---- */
+
+    std::optional<double> sinc(double x) const noexcept { return scalar1_(sinc_, x); }
+    std::optional<double> sumOfSquares(const std::vector<double>& v) const noexcept { return wrapStat(sumOfSquares_, v); }
+    std::optional<double> meanAbsoluteDeviation(const std::vector<double>& v) const noexcept { return wrapStat(meanAbsoluteDeviation_, v); }
+    std::optional<double> dotProduct(const std::vector<double>& a, const std::vector<double>& b) const noexcept
+    {
+        if (!dotProduct_ || a.size() != b.size() || a.empty())
+        {
+            return std::nullopt;
+        }
+        return wrap(dotProduct_(a.data(), b.data(), static_cast<unsigned int>(a.size())));
+    }
+
+    /* ---- complex ---- */
+
+    NimComplex complexAdd(NimComplex a, NimComplex b) const noexcept { return complexAdd_ ? complexAdd_(a, b) : NimComplex{ 0, 0 }; }
+    NimComplex complexSub(NimComplex a, NimComplex b) const noexcept { return complexSub_ ? complexSub_(a, b) : NimComplex{ 0, 0 }; }
+    NimComplex complexMul(NimComplex a, NimComplex b) const noexcept { return complexMul_ ? complexMul_(a, b) : NimComplex{ 0, 0 }; }
+    std::optional<NimComplex> complexDiv(NimComplex a, NimComplex b) const noexcept
+    {
+        if (!complexDiv_)
+        {
+            return std::nullopt;
+        }
+        const NimComplex r = complexDiv_(a, b);
+        return failed() ? std::nullopt : std::optional<NimComplex>(r);
+    }
+    std::optional<double> complexAbs(NimComplex a) const noexcept { return complexAbs_ ? wrap(complexAbs_(a)) : std::nullopt; }
+    std::optional<double> complexArg(NimComplex a) const noexcept { return complexArg_ ? wrap(complexArg_(a)) : std::nullopt; }
+
     /* ----------------------------------------- integer-valued functions */
 
     /* Results are doubles on the wire (single sentinel) and converted here. */
@@ -510,6 +594,39 @@ private:
     double(NIM_CALL* clamp_)(double, double, double) = nullptr;
     double(NIM_CALL* besselJ_)(int, double) = nullptr;
 
+    /* extended special functions */
+    double(NIM_CALL* beta_)(double, double) = nullptr;
+    double(NIM_CALL* logBeta_)(double, double) = nullptr;
+    double(NIM_CALL* incompleteGamma_)(double, double) = nullptr;
+    double(NIM_CALL* incompleteGammaUpper_)(double, double) = nullptr;
+    double(NIM_CALL* incompleteBeta_)(double, double, double) = nullptr;
+    double(NIM_CALL* legendreP_)(int, double) = nullptr;
+    double(NIM_CALL* sphericalBesselJ_)(int, double) = nullptr;
+    double(NIM_CALL* sphericalBesselY_)(int, double) = nullptr;
+
+    /* distributions */
+    double(NIM_CALL* normPdf_)(double) = nullptr;
+    double(NIM_CALL* normCdf_)(double) = nullptr;
+    double(NIM_CALL* normInv_)(double) = nullptr;
+    double(NIM_CALL* chiSquareCdf_)(double, double) = nullptr;
+    double(NIM_CALL* chiSquareInv_)(double, double) = nullptr;
+    double(NIM_CALL* tCdf_)(double, double) = nullptr;
+    double(NIM_CALL* tInv_)(double, double) = nullptr;
+    double(NIM_CALL* fCdf_)(double, double, double) = nullptr;
+    double(NIM_CALL* fInv_)(double, double, double) = nullptr;
+
+    /* misc + complex */
+    double(NIM_CALL* sinc_)(double) = nullptr;
+    double(NIM_CALL* sumOfSquares_)(const double*, unsigned int) = nullptr;
+    double(NIM_CALL* meanAbsoluteDeviation_)(const double*, unsigned int) = nullptr;
+    double(NIM_CALL* dotProduct_)(const double*, const double*, unsigned int) = nullptr;
+    NimComplex(NIM_CALL* complexAdd_)(NimComplex, NimComplex) = nullptr;
+    NimComplex(NIM_CALL* complexSub_)(NimComplex, NimComplex) = nullptr;
+    NimComplex(NIM_CALL* complexMul_)(NimComplex, NimComplex) = nullptr;
+    NimComplex(NIM_CALL* complexDiv_)(NimComplex, NimComplex) = nullptr;
+    double(NIM_CALL* complexAbs_)(NimComplex) = nullptr;
+    double(NIM_CALL* complexArg_)(NimComplex) = nullptr;
+
     /* integer-valued */
     double(NIM_CALL* factorial_)(unsigned int) = nullptr;
     double(NIM_CALL* doubleFactorial_)(unsigned int) = nullptr;
@@ -642,6 +759,28 @@ inline bool Engine::bindAll()
     BIND(erf_, "Erf");               BIND(erfc_, "Erfc");
     BIND(erfInv_, "ErfInv");         BIND(hypot_, "Hypot");
     BIND(besselJ_, "BesselJ");
+
+    BIND(beta_, "Beta");             BIND(logBeta_, "LogBeta");
+    BIND(incompleteGamma_, "IncompleteGamma");
+    BIND(incompleteGammaUpper_, "IncompleteGammaUpper");
+    BIND(incompleteBeta_, "IncompleteBeta");
+    BIND(legendreP_, "LegendreP");
+    BIND(sphericalBesselJ_, "SphericalBesselJ");
+    BIND(sphericalBesselY_, "SphericalBesselY");
+
+    BIND(normPdf_, "NormPDF");       BIND(normCdf_, "NormCDF");
+    BIND(normInv_, "NormInv");
+    BIND(chiSquareCdf_, "ChiSquareCDF");
+    BIND(chiSquareInv_, "ChiSquareInv");
+    BIND(tCdf_, "TCDF");             BIND(tInv_, "TInv");
+    BIND(fCdf_, "FCDF");             BIND(fInv_, "FInv");
+
+    BIND(sinc_, "Sinc");             BIND(sumOfSquares_, "SumOfSquares");
+    BIND(meanAbsoluteDeviation_, "MeanAbsoluteDeviation");
+    BIND(dotProduct_, "DotProduct");
+    BIND(complexAdd_, "ComplexAdd"); BIND(complexSub_, "ComplexSub");
+    BIND(complexMul_, "ComplexMul"); BIND(complexDiv_, "ComplexDiv");
+    BIND(complexAbs_, "ComplexAbs"); BIND(complexArg_, "ComplexArg");
 
 #undef BIND
 

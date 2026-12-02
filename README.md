@@ -129,6 +129,53 @@ See `include/NimMath.h` for the full, commented list. Summary:
 | Rounding | `Floor`, `Ceil`, `Round`, `Truncate`, `FractionalPart`, `DegreesToRadians`, `RadiansToDegrees`, `DegreesToDms`, `DmsToDegrees` |
 | Statistics | `Mean`, `Median`, `Mode`, `Variance`, `StdDev`, `PopulationVariance`, `SampleVariance`, `Sum`, `Product`, `ArrayMin`, `ArrayMax` |
 | Special | `Gamma`, `LogGamma`, `Erf`, `Erfc`, `ErfInv`, `BesselJ`, `Hypot` |
+| Extended special | `Beta`, `LogBeta`, `IncompleteGamma`, `IncompleteGammaUpper`, `IncompleteBeta`, `LegendreP`, `SphericalBesselJ`, `SphericalBesselY` |
+| Distributions | `NormPDF`, `NormCDF`, `NormInv`, `ChiSquareCDF`, `ChiSquareInv`, `TCDF`, `TInv`, `FCDF`, `FInv` |
+| Misc | `Sinc`, `SumOfSquares`, `DotProduct`, `MeanAbsoluteDeviation` |
+| Complex | `ComplexAdd`, `ComplexSub`, `ComplexMul`, `ComplexDiv`, `ComplexAbs`, `ComplexArg` |
+
+## GUI
+
+`build\NimMathGui.exe` is a native Win32 button-driven scientific calculator with
+custom-drawn, animated buttons (dark theme, hover and press feedback, an animated
+result reveal, and an eased expansion when switching to advanced mode). It loads
+`NimMath.dll` at runtime and evaluates through `NimMath_Evaluate`, so all
+mathematics happens in the DLL.
+
+Three modes, cycled with the mode button:
+- **Simple** -- digits, `+ - × ÷ %`, sign, backspace, clear.
+- **Advanced** -- adds `sin cos tan ln √ ( ) ^ π e` and one-touch nesting.
+- **Full** -- every engine function and constant, organised into ten pages
+  reached with ◀ ▶: Powers, Trig, Hyperbolic, Logs, Special, Counting, Complex,
+  Stats, Distributions, and Constants (all 15). The `%` key becomes `,` here for
+  multi-argument functions.
+
+The window and executable carry the green "N" icon (embedded from `Gui/res`);
+version info names the author as NimaDev.
+
+Functions insert `name(`, so pressing **sin → cos → 5 → =** builds and evaluates
+`sin(cos(5))`. Unclosed parentheses are closed automatically when `=` is pressed.
+The `Angle: RAD/DEG/GRAD` toggle applies to all trigonometry.
+
+Expression syntax accepted by `NimMath_Evaluate`:
+
+```
++ - * / % ^ (right-assoc) ! (factorial)  %  (postfix = /100)
+()  pi  e  phi  tau
+sin cos tan cot sec csc  asin acos atan acot asec acsc atan2
+sinh cosh tanh coth sech csch  asinh acosh atanh acoth asech acsch
+ln log log2 logb exp exp2 exp10 log1p expm1 sqrt cbrt root abs sign
+floor ceil round trunc frac min max clamp gamma lgamma erf erfc erfinv sinc
+hypot pow beta lbeta igamma igammac ibeta legendre sbesselj sbessely besselj
+fact fact2 perm comb gcd lcm fib prime nextprime prevprime totient modpow
+ncdf npdf ninv chicdf chiinv tcdf tinv fcdf finv
+√  (Unicode square root)
+```
+
+Examples: `2+3*4` → 14, `2^3^2` → 512, `-3^2` → -9, `5!` → 120, `50%` → 0.5,
+`sin(cos(0.5))+2` → 2.769.
+
+Keep `NimMathGui.exe` and `NimMath.dll` together.
 
 ## Portability
 
@@ -139,6 +186,7 @@ together into the same folder:
 ```
 Calculator.exe
 NimMath.dll
+NimMathGui.exe     (optional GUI front end)
 ```
 
 Nothing else is required — no Visual C++ Redistributable, no .NET, no DLL search-path

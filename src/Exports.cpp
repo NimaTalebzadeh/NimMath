@@ -339,4 +339,118 @@ NIM_API double NIM_CALL BesselJ(int order, double x)
     return nim::AbiCall([&] { return nim::BesselJ(order, x); }, kNaN);
 }
 
+/* ------------------------------------------ extended special functions */
+
+NIM_API double NIM_CALL Beta(double a, double b) { return binary<nim::Beta>(a, b); }
+NIM_API double NIM_CALL LogBeta(double a, double b) { return binary<nim::LogBeta>(a, b); }
+
+NIM_API double NIM_CALL IncompleteGamma(double a, double x)
+{
+    return binary<nim::IncompleteGamma>(a, x);
+}
+NIM_API double NIM_CALL IncompleteGammaUpper(double a, double x)
+{
+    return binary<nim::IncompleteGammaUpper>(a, x);
+}
+
+NIM_API double NIM_CALL IncompleteBeta(double a, double b, double x)
+{
+    return nim::AbiCall([&] { return nim::IncompleteBeta(a, b, x); }, kNaN);
+}
+
+NIM_API double NIM_CALL LegendreP(int n, double x)
+{
+    return nim::AbiCall([&] { return nim::LegendreP(n, x); }, kNaN);
+}
+NIM_API double NIM_CALL SphericalBesselJ(int n, double x)
+{
+    return nim::AbiCall([&] { return nim::SphericalBesselJ(n, x); }, kNaN);
+}
+NIM_API double NIM_CALL SphericalBesselY(int n, double x)
+{
+    return nim::AbiCall([&] { return nim::SphericalBesselY(n, x); }, kNaN);
+}
+
+/* ---------------------------------------------------- distributions */
+
+NIM_API double NIM_CALL NormPDF(double x)  { return unary<nim::NormPDF>(x); }
+NIM_API double NIM_CALL NormCDF(double x)  { return unary<nim::NormCDF>(x); }
+NIM_API double NIM_CALL NormInv(double p)  { return unary<nim::NormInv>(p); }
+
+NIM_API double NIM_CALL ChiSquareCDF(double x, double dof)
+{
+    return binary<nim::ChiSquareCDF>(x, dof);
+}
+NIM_API double NIM_CALL ChiSquareInv(double p, double dof)
+{
+    return binary<nim::ChiSquareInv>(p, dof);
+}
+NIM_API double NIM_CALL TCDF(double t, double dof)
+{
+    return binary<nim::TCDF>(t, dof);
+}
+NIM_API double NIM_CALL TInv(double p, double dof)
+{
+    return binary<nim::TInv>(p, dof);
+}
+NIM_API double NIM_CALL FCDF(double x, double d1, double d2)
+{
+    return nim::AbiCall([&] { return nim::FCDF(x, d1, d2); }, kNaN);
+}
+NIM_API double NIM_CALL FInv(double p, double d1, double d2)
+{
+    return nim::AbiCall([&] { return nim::FInv(p, d1, d2); }, kNaN);
+}
+
+/* ------------------------------------------------------- misc extras */
+
+NIM_API double NIM_CALL Sinc(double x) { return unary<nim::Sinc>(x); }
+
+NIM_API double NIM_CALL SumOfSquares(const double* values, unsigned int count)
+{
+    return aggregate<nim::SumOfSquares>(values, count);
+}
+NIM_API double NIM_CALL MeanAbsoluteDeviation(const double* values, unsigned int count)
+{
+    return aggregate<nim::MeanAbsoluteDeviation>(values, count);
+}
+
+NIM_API double NIM_CALL DotProduct(const double* a, const double* b,
+                                   unsigned int count)
+{
+    return nim::AbiCall(
+        [&] { return nim::DotProduct(std::span<const double>(a, count),
+                                     std::span<const double>(b, count)); },
+        kNaN);
+}
+
+/* -------------------------------------------------- expression evaluator */
+
+NIM_API double NIM_CALL NimMath_Evaluate(const char* expression)
+{
+    return nim::AbiCall([&] { return nim::Evaluate(expression); }, kNaN);
+}
+
+/* ------------------------------------------------------------ complex */
+
+NIM_API NimComplex NIM_CALL ComplexAdd(NimComplex a, NimComplex b)
+{
+    return nim::ComplexAdd(a, b);
+}
+NIM_API NimComplex NIM_CALL ComplexSub(NimComplex a, NimComplex b)
+{
+    return nim::ComplexSub(a, b);
+}
+NIM_API NimComplex NIM_CALL ComplexMul(NimComplex a, NimComplex b)
+{
+    return nim::ComplexMul(a, b);
+}
+NIM_API NimComplex NIM_CALL ComplexDiv(NimComplex a, NimComplex b)
+{
+    return nim::AbiCall([&] { return nim::ComplexDiv(a, b); },
+                        NimComplex{ kNaN, kNaN });
+}
+NIM_API double NIM_CALL ComplexAbs(NimComplex a) { return nim::ComplexAbs(a); }
+NIM_API double NIM_CALL ComplexArg(NimComplex a) { return nim::ComplexArg(a); }
+
 } // extern "C"

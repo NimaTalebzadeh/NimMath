@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -76,6 +77,7 @@ inline const char* ErrorText(NimErrorCode code) noexcept
         case NIM_ERR_EMPTY_INPUT:        return "empty array input";
         case NIM_ERR_OUT_OF_MEMORY:      return "out of memory";
         case NIM_ERR_NO_SOLUTION:        return "no solution exists";
+        case NIM_ERR_NO_CONVERGENCE:     return "iteration did not converge";
     }
     return "unknown error";
 }
@@ -294,6 +296,44 @@ double Erfc(double x);
 double ErfInv(double p);
 double BesselJ(int order, double x);
 double Hypot(double a, double b);
+
+/* extended special functions */
+double Beta(double a, double b);
+double LogBeta(double a, double b);
+double IncompleteGamma(double a, double x);          /* lower regularised P(a,x) */
+double IncompleteGammaUpper(double a, double x);     /* upper regularised Q(a,x) */
+double IncompleteBeta(double a, double b, double x); /* regularised I_x(a,b) */
+double LegendreP(int n, double x);
+double SphericalBesselJ(int n, double x);
+double SphericalBesselY(int n, double x);
+
+/* statistical distributions */
+double NormCDF(double x);
+double NormInv(double p);
+double NormPDF(double x);
+double ChiSquareCDF(double x, double dof);
+double ChiSquareInv(double p, double dof);
+double TCDF(double t, double dof);
+double TInv(double p, double dof);
+double FCDF(double x, double d1, double d2);
+double FInv(double p, double d1, double d2);
+
+/* misc */
+double Sinc(double x);
+double SumOfSquares(std::span<const double> values);
+double DotProduct(std::span<const double> a, std::span<const double> b);
+double MeanAbsoluteDeviation(std::span<const double> values);
+
+/* expression evaluator: full calculator grammar, throws on error */
+double Evaluate(const char* expression);
+
+/* complex */
+NimComplex ComplexAdd(NimComplex a, NimComplex b);
+NimComplex ComplexSub(NimComplex a, NimComplex b);
+NimComplex ComplexMul(NimComplex a, NimComplex b);
+NimComplex ComplexDiv(NimComplex a, NimComplex b);
+double ComplexAbs(NimComplex a);
+double ComplexArg(NimComplex a);
 
 /* constants and module state */
 double GetConstant(int constantId);

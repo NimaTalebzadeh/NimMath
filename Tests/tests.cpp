@@ -214,10 +214,82 @@ int main()
     CHECK(std::isnan(erfinv(1.0)));
     CHECK(lastError() == NIM_ERR_DOMAIN);
 
+    /* extended special functions and distributions */
+    const auto beta  = g_dll.get<BinFn>("Beta");
+    const auto igam  = g_dll.get<BinFn>("IncompleteGamma");
+    const auto ibeta = g_dll.get<double(NIM_CALL*)(double, double, double)>("IncompleteBeta");
+    const auto legendre = g_dll.get<double(NIM_CALL*)(int, double)>("LegendreP");
+    const auto sbj   = g_dll.get<double(NIM_CALL*)(int, double)>("SphericalBesselJ");
+    const auto ncdf  = g_dll.get<UnFn>("NormCDF");
+    const auto ninv  = g_dll.get<UnFn>("NormInv");
+    const auto chic  = g_dll.get<BinFn>("ChiSquareCDF");
+    const auto tcdf  = g_dll.get<BinFn>("TCDF");
+    const auto tinv  = g_dll.get<BinFn>("TInv");
+    const auto fcdf  = g_dll.get<double(NIM_CALL*)(double, double, double)>("FCDF");
+    const auto finv  = g_dll.get<double(NIM_CALL*)(double, double, double)>("FInv");
+    const auto sinc  = g_dll.get<UnFn>("Sinc");
+
+    CHECK(close(beta(2.0, 3.0), 1.0 / 12.0, 1e-14));
+    CHECK(close(beta(0.5, 0.5), 3.14159265358979323846, 1e-14));
+    CHECK(close(igam(1.0, 1.0), 0.632120558828557678, 1e-13));
+    CHECK(close(igam(2.0, 3.0), 0.800851726528544198, 1e-13));
+    CHECK(close(ibeta(2.0, 3.0, 0.5), 0.6875, 1e-14));
+    CHECK(close(ibeta(1.0, 1.0, 0.3), 0.3, 1e-13));
+    CHECK(close(legendre(2, 0.5), -0.125, 1e-14));
+    CHECK(close(legendre(3, 0.5), -0.4375, 1e-14));
+    CHECK(close(sbj(0, 1.0), 0.841470984807896507, 1e-13));
+    CHECK(close(sbj(1, 1.0), 0.301168678939756789, 1e-13));
+    CHECK(close(ncdf(1.96), 0.975002104851779522, 1e-13));
+    CHECK(close(ncdf(0.0), 0.5, 1e-15));
+    CHECK(close(ninv(0.975), 1.959963984540054, 1e-12));
+    CHECK(close(chic(3.84145882069, 1.0), 0.95, 1e-11));
+    CHECK(close(tcdf(2.0, 10.0), 0.963305982615, 1e-11));
+    CHECK(close(tinv(0.975, 10.0), 2.2281388519649385, 1e-11));
+    CHECK(close(fcdf(1.0, 5.0, 10.0), 0.534880573462, 1e-11));
+    CHECK(close(finv(0.95, 5.0, 10.0), 3.325834530413, 1e-11));
+    CHECK(close(sinc(0.0), 1.0, 1e-15));
+    CHECK(close(sinc(1.0), 0.841470984807896507, 1e-13));
+
+    /* expression evaluator */
+    {
+        const auto eval = g_dll.get<double(NIM_CALL*)(const char*)>("NimMath_Evaluate");
+        CHECK(close(eval("2+3*4"), 14.0));
+        CHECK(close(eval("(2+3)*4"), 20.0));
+        CHECK(close(eval("2^10"), 1024.0));
+        CHECK(close(eval("2^3^2"), 512.0));        /* right associative */
+        CHECK(close(eval("-3^2"), -9.0));          /* unary looser than ^ */
+        CHECK(close(eval("5!"), 120.0));
+        CHECK(close(eval("10%3"), 1.0));
+        CHECK(close(eval("50%"), 0.5));
+        CHECK(close(eval("sin(cos(0.5))+2"), std::sin(std::cos(0.5)) + 2.0));
+        CHECK(close(eval("sqrt(16)"), 4.0));
+        CHECK(close(eval("ln(exp(1))"), 1.0));
+        clr();
+        CHECK(std::isnan(eval("1/0")));
+        CHECK(lastError() == NIM_ERR_DIVISION_BY_ZERO);
+        clr();
+        CHECK(std::isnan(eval("sin(1")));
+
+        /* full engine surface through the evaluator */
+        CHECK(close(eval("exp2(10)"), 1024.0));
+        CHECK(close(eval("log1p(0)"), 0.0));
+        CHECK(close(eval("fact2(7)"), 105.0));
+        CHECK(close(eval("comb(10,3)"), 120.0));
+        CHECK(close(eval("gcd(48,36)"), 12.0));
+        CHECK(close(eval("fib(15)"), 610.0));
+        CHECK(close(eval("nextprime(100)"), 101.0));
+        CHECK(close(eval("beta(2,3)"), 1.0 / 12.0));
+        CHECK(close(eval("legendre(3,0.5)"), -0.4375));
+        CHECK(close(eval("ncdf(0)"), 0.5));
+        CHECK(close(eval("clamp(15,0,10)"), 10.0));
+    }
+
     /* constants */
     CHECK(close(cst(NIM_CONST_PI), 3.14159265358979323846));
     CHECK(close(cst(NIM_CONST_E), 2.71828182845904523536));
     CHECK(close(cst(NIM_CONST_PHI), 1.61803398874989484820));
+    CHECK(close(cst(NIM_CONST_CATALAN), 0.91596559417721901505));
+    CHECK(close(cst(NIM_CONST_APERY), 1.20205690315959428540));
     clr();
     CHECK(std::isnan(cst(-1)));
     CHECK(lastError() == NIM_ERR_INVALID_ARGUMENT);
